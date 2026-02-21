@@ -44,8 +44,8 @@
   .toolbar button.secondary:hover { background: #1a3a6e; }
   .toolbar .sep { width: 1px; height: 24px; background: #0f3460; }
 
-  .canvas-area { flex: 1; display: flex; align-items: center; justify-content: center; overflow: auto; padding: 20px; background: #12122a; }
-  .canvas-area canvas { background: #fff; box-shadow: 0 4px 24px rgba(0,0,0,0.4); }
+  .canvas-area { flex: 1; display: flex; align-items: center; justify-content: center; overflow: auto; padding: 20px; background: #12122a; min-height: 0; }
+  .canvas-area canvas { background: #fff; box-shadow: 0 4px 24px rgba(0,0,0,0.4); max-width: 100%; max-height: 100%; object-fit: contain; flex-shrink: 0; }
 
   /* Collage grid preview */
   .collage-container { position: relative; background: #fff; box-shadow: 0 4px 24px rgba(0,0,0,0.4); }
@@ -56,7 +56,7 @@
 
   /* Panels */
   .panel { display: none; }
-  .panel.active { display: flex; flex-direction: column; flex: 1; overflow: hidden; }
+  .panel.active { display: flex; flex-direction: column; flex: 1; overflow: hidden; min-height: 0; }
 
   /* Export bar */
   .export-bar { background: #16213e; padding: 10px 16px; display: flex; align-items: center; gap: 12px; border-top: 1px solid #0f3460; }
@@ -296,7 +296,9 @@ function loadForResize(item) {
 
 function drawResizePreview(img, w, h) {
   // Limit preview display to fit area, but store full size
-  const maxW = 900, maxH = 600;
+  const area = document.querySelector('#resizePanel .canvas-area');
+  const maxW = (area.clientWidth || 900) - 40;
+  const maxH = (area.clientHeight || 600) - 40;
   let dw = w, dh = h;
   if (dw > maxW) { dh = dh * maxW / dw; dw = maxW; }
   if (dh > maxH) { dw = dw * maxH / dh; dh = maxH; }
