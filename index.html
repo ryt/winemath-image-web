@@ -1,0 +1,557 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Image Tool</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #1a1a2e; color: #e0e0e0; min-height: 100vh; }
+
+  /* Top bar */
+  .topbar { background: #16213e; padding: 12px 24px; display: flex; align-items: center; gap: 16px; border-bottom: 1px solid #0f3460; }
+  .topbar h1 { font-size: 18px; font-weight: 600; color: #e94560; }
+  .topbar .nav-btn { background: none; border: 1px solid #0f3460; color: #e0e0e0; padding: 6px 16px; border-radius: 6px; cursor: pointer; font-size: 13px; }
+  .topbar .nav-btn:hover, .topbar .nav-btn.active { background: #0f3460; color: #fff; }
+
+  /* Layout */
+  .app { display: flex; flex-direction: column; height: calc(100vh - 49px); }
+  .main { flex: 1; display: flex; overflow: hidden; }
+
+  /* Sidebar - image list */
+  .sidebar { width: 220px; background: #16213e; border-right: 1px solid #0f3460; display: flex; flex-direction: column; }
+  .sidebar h3 { padding: 12px; font-size: 13px; color: #999; text-transform: uppercase; letter-spacing: 1px; }
+  .upload-area { padding: 8px 12px; display: flex; flex-direction: column; gap: 6px; }
+  .upload-area label, .upload-area button { display: block; text-align: center; padding: 8px; background: #0f3460; color: #e0e0e0; border-radius: 6px; cursor: pointer; font-size: 12px; border: 1px dashed #e94560; }
+  .upload-area button { border-style: solid; }
+  .upload-area label:hover, .upload-area button:hover { background: #1a3a6e; }
+  .upload-area input[type=file] { display: none; }
+  .image-list { flex: 1; overflow-y: auto; padding: 8px; display: flex; flex-direction: column; gap: 6px; }
+  .image-list .thumb { position: relative; border-radius: 6px; overflow: hidden; border: 2px solid transparent; cursor: pointer; }
+  .image-list .thumb.selected { border-color: #e94560; }
+  .image-list .thumb img { width: 100%; height: 80px; object-fit: cover; display: block; }
+  .image-list .thumb .remove-btn { position: absolute; top: 2px; right: 2px; background: rgba(0,0,0,0.7); color: #e94560; border: none; border-radius: 50%; width: 20px; height: 20px; cursor: pointer; font-size: 12px; line-height: 20px; text-align: center; }
+
+  /* Workspace */
+  .workspace { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
+  .toolbar { background: #16213e; padding: 10px 16px; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; border-bottom: 1px solid #0f3460; }
+  .toolbar label { font-size: 12px; color: #999; }
+  .toolbar input[type=number], .toolbar input[type=text], .toolbar select { background: #1a1a2e; border: 1px solid #0f3460; color: #e0e0e0; padding: 4px 8px; border-radius: 4px; font-size: 12px; width: 70px; }
+  .toolbar input[type=color] { width: 28px; height: 28px; border: 1px solid #0f3460; border-radius: 4px; background: none; cursor: pointer; padding: 0; }
+  .toolbar button { background: #e94560; color: #fff; border: none; padding: 6px 14px; border-radius: 6px; cursor: pointer; font-size: 12px; font-weight: 600; }
+  .toolbar button:hover { background: #c73e54; }
+  .toolbar button.secondary { background: #0f3460; }
+  .toolbar button.secondary:hover { background: #1a3a6e; }
+  .toolbar .sep { width: 1px; height: 24px; background: #0f3460; }
+
+  .canvas-area { flex: 1; display: flex; align-items: center; justify-content: center; overflow: auto; padding: 20px; background: #12122a; }
+  .canvas-area canvas { background: #fff; box-shadow: 0 4px 24px rgba(0,0,0,0.4); }
+
+  /* Collage grid preview */
+  .collage-container { position: relative; background: #fff; box-shadow: 0 4px 24px rgba(0,0,0,0.4); }
+  .collage-cell { position: absolute; overflow: hidden; cursor: grab; display: flex; align-items: center; justify-content: center; background: #ddd; }
+  .collage-cell img { width: 100%; height: 100%; object-fit: cover; pointer-events: none; }
+  .collage-cell.empty { font-size: 11px; color: #999; }
+  .collage-cell.drag-over { outline: 3px solid #e94560; outline-offset: -3px; }
+
+  /* Panels */
+  .panel { display: none; }
+  .panel.active { display: flex; flex-direction: column; flex: 1; overflow: hidden; }
+
+  /* Export bar */
+  .export-bar { background: #16213e; padding: 10px 16px; display: flex; align-items: center; gap: 12px; border-top: 1px solid #0f3460; }
+  .export-bar input[type=text] { background: #1a1a2e; border: 1px solid #0f3460; color: #e0e0e0; padding: 6px 10px; border-radius: 4px; font-size: 13px; flex: 0 0 200px; }
+  .export-bar select { background: #1a1a2e; border: 1px solid #0f3460; color: #e0e0e0; padding: 6px 10px; border-radius: 4px; font-size: 13px; }
+  .export-bar button { background: #e94560; color: #fff; border: none; padding: 8px 20px; border-radius: 6px; cursor: pointer; font-size: 13px; font-weight: 600; }
+  .export-bar button:hover { background: #c73e54; }
+
+  /* Templates grid */
+  .template-grid { display: flex; gap: 8px; flex-wrap: wrap; }
+  .template-grid .tpl { width: 64px; height: 48px; border: 2px solid #0f3460; border-radius: 6px; cursor: pointer; position: relative; background: #1a1a2e; display: flex; flex-wrap: wrap; padding: 3px; gap: 2px; }
+  .template-grid .tpl:hover, .template-grid .tpl.active { border-color: #e94560; }
+  .template-grid .tpl .cell { background: #0f3460; border-radius: 2px; }
+
+  /* URL modal */
+  .modal-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.6); z-index: 100; align-items: center; justify-content: center; }
+  .modal-overlay.show { display: flex; }
+  .modal { background: #16213e; border: 1px solid #0f3460; border-radius: 10px; padding: 24px; width: 400px; }
+  .modal h3 { margin-bottom: 12px; color: #e94560; }
+  .modal input { width: 100%; padding: 8px 12px; background: #1a1a2e; border: 1px solid #0f3460; color: #e0e0e0; border-radius: 6px; font-size: 14px; margin-bottom: 12px; }
+  .modal .modal-btns { display: flex; gap: 8px; justify-content: flex-end; }
+  .modal button { padding: 6px 16px; border-radius: 6px; border: none; cursor: pointer; font-size: 13px; }
+  .modal .btn-primary { background: #e94560; color: #fff; }
+  .modal .btn-cancel { background: #0f3460; color: #e0e0e0; }
+
+  /* Responsive */
+  @media (max-width: 700px) {
+    .sidebar { width: 100%; max-height: 140px; flex-direction: row; border-right: none; border-bottom: 1px solid #0f3460; }
+    .image-list { flex-direction: row; overflow-x: auto; }
+    .image-list .thumb img { width: 80px; height: 60px; }
+    .main { flex-direction: column; }
+  }
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <h1>Image Tool</h1>
+  <button class="nav-btn active" onclick="switchMode('resize')">Resize & Crop</button>
+  <button class="nav-btn" onclick="switchMode('collage')">Collage</button>
+</div>
+
+<div class="app">
+  <div class="main">
+    <!-- Sidebar -->
+    <div class="sidebar">
+      <h3>Images</h3>
+      <div class="upload-area">
+        <label>+ Upload Files<input type="file" id="fileInput" accept="image/*" multiple></label>
+        <button onclick="showUrlModal()">+ From URL</button>
+      </div>
+      <div class="image-list" id="imageList"></div>
+    </div>
+
+    <!-- Resize Panel -->
+    <div class="panel active" id="resizePanel">
+      <div class="toolbar">
+        <label>W</label><input type="number" id="resizeW" min="1" max="10000" value="800">
+        <label>H</label><input type="number" id="resizeH" min="1" max="10000" value="600">
+        <label><input type="checkbox" id="lockAspect" checked> Lock Aspect</label>
+        <div class="sep"></div>
+        <label>Crop X</label><input type="number" id="cropX" min="0" value="0">
+        <label>Y</label><input type="number" id="cropY" min="0" value="0">
+        <label>W</label><input type="number" id="cropW" min="1" value="800">
+        <label>H</label><input type="number" id="cropH" min="1" value="600">
+        <div class="sep"></div>
+        <button onclick="applyResize()">Apply Resize</button>
+        <button onclick="applyCrop()">Apply Crop</button>
+        <button class="secondary" onclick="resetCurrent()">Reset</button>
+      </div>
+      <div class="canvas-area">
+        <canvas id="resizeCanvas"></canvas>
+      </div>
+      <div class="export-bar">
+        <input type="text" id="resizeFilename" placeholder="filename" value="resized-image">
+        <select id="resizeFormat"><option value="png">PNG</option><option value="jpeg">JPEG</option><option value="webp">WebP</option></select>
+        <button onclick="exportResize()">Save</button>
+        <button onclick="exportAllResized()" style="background:#0f3460;">Save All</button>
+      </div>
+    </div>
+
+    <!-- Collage Panel -->
+    <div class="panel" id="collagePanel">
+      <div class="toolbar">
+        <label>Template</label>
+        <div class="template-grid" id="templateGrid"></div>
+        <div class="sep"></div>
+        <label>Inner Border</label><input type="number" id="innerBorder" min="0" max="100" value="4" onchange="renderCollage()">
+        <label>Outer Border</label><input type="number" id="outerBorder" min="0" max="100" value="4" onchange="renderCollage()">
+        <input type="color" id="borderColor" value="#ffffff" onchange="renderCollage()">
+        <div class="sep"></div>
+        <label>Size</label>
+        <input type="number" id="collageW" min="100" max="10000" value="1200" onchange="renderCollage()">
+        <label>x</label>
+        <input type="number" id="collageH" min="100" max="10000" value="900" onchange="renderCollage()">
+      </div>
+      <div class="canvas-area" id="collageArea">
+        <div class="collage-container" id="collageContainer"></div>
+      </div>
+      <div class="export-bar">
+        <input type="text" id="collageFilename" placeholder="filename" value="collage">
+        <select id="collageFormat"><option value="png">PNG</option><option value="jpeg">JPEG</option><option value="webp">WebP</option></select>
+        <button onclick="exportCollage()">Save</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- URL Modal -->
+<div class="modal-overlay" id="urlModal">
+  <div class="modal">
+    <h3>Add Image from URL</h3>
+    <input type="text" id="urlInput" placeholder="https://example.com/image.jpg">
+    <div class="modal-btns">
+      <button class="btn-cancel" onclick="hideUrlModal()">Cancel</button>
+      <button class="btn-primary" onclick="loadFromUrl()">Load</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ============ STATE ============
+const images = [];          // {id, img, name}
+let selectedIdx = -1;
+let currentMode = 'resize'; // 'resize' | 'collage'
+let originalForResize = null;
+let resizedCanvas = document.getElementById('resizeCanvas');
+let resizedCtx = resizedCanvas.getContext('2d');
+
+// Collage state
+const TEMPLATES = [
+  { name: '1x1', cols: 1, rows: 1, cells: [[0,0,1,1]] },
+  { name: '1x2', cols: 1, rows: 2, cells: [[0,0,1,0.5],[0,0.5,1,0.5]] },
+  { name: '2x1', cols: 2, rows: 1, cells: [[0,0,0.5,1],[0.5,0,0.5,1]] },
+  { name: '2x2', cols: 2, rows: 2, cells: [[0,0,0.5,0.5],[0.5,0,0.5,0.5],[0,0.5,0.5,0.5],[0.5,0.5,0.5,0.5]] },
+  { name: '3x2', cols: 3, rows: 2, cells: [[0,0,1/3,0.5],[1/3,0,1/3,0.5],[2/3,0,1/3,0.5],[0,0.5,1/3,0.5],[1/3,0.5,1/3,0.5],[2/3,0.5,1/3,0.5]] },
+  { name: '1+2', cols: 2, rows: 2, cells: [[0,0,0.5,1],[0.5,0,0.5,0.5],[0.5,0.5,0.5,0.5]] },
+];
+let currentTemplate = 0;
+let collageAssignments = []; // index into images[] for each cell
+
+// ============ IMAGE MANAGEMENT ============
+let idCounter = 0;
+function addImage(img, name) {
+  images.push({ id: idCounter++, img, name });
+  renderImageList();
+  if (images.length === 1 && currentMode === 'resize') selectImage(0);
+  if (currentMode === 'collage') autoAssignCollage();
+}
+
+function removeImage(idx) {
+  images.splice(idx, 1);
+  if (selectedIdx >= images.length) selectedIdx = images.length - 1;
+  renderImageList();
+  if (currentMode === 'resize') selectImage(selectedIdx);
+  if (currentMode === 'collage') { autoAssignCollage(); renderCollage(); }
+}
+
+function selectImage(idx) {
+  if (idx < 0 || idx >= images.length) {
+    selectedIdx = -1;
+    resizedCanvas.width = 0; resizedCanvas.height = 0;
+    renderImageList();
+    return;
+  }
+  selectedIdx = idx;
+  renderImageList();
+  if (currentMode === 'resize') loadForResize(images[idx]);
+}
+
+function renderImageList() {
+  const el = document.getElementById('imageList');
+  el.innerHTML = '';
+  images.forEach((item, i) => {
+    const div = document.createElement('div');
+    div.className = 'thumb' + (i === selectedIdx && currentMode === 'resize' ? ' selected' : '');
+    div.innerHTML = `<img src="${item.img.src}"><span class="remove-btn" onclick="event.stopPropagation();removeImage(${i})">&times;</span>`;
+    div.onclick = () => selectImage(i);
+    // Drag source for collage
+    div.draggable = true;
+    div.ondragstart = (e) => { e.dataTransfer.setData('text/plain', String(i)); };
+    el.appendChild(div);
+  });
+}
+
+// File upload
+document.getElementById('fileInput').addEventListener('change', (e) => {
+  Array.from(e.target.files).forEach(file => {
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      const img = new Image();
+      img.onload = () => addImage(img, file.name.replace(/\.[^.]+$/, ''));
+      img.src = ev.target.result;
+    };
+    reader.readAsDataURL(file);
+  });
+  e.target.value = '';
+});
+
+// URL upload
+function showUrlModal() { document.getElementById('urlModal').classList.add('show'); document.getElementById('urlInput').focus(); }
+function hideUrlModal() { document.getElementById('urlModal').classList.remove('show'); document.getElementById('urlInput').value = ''; }
+function loadFromUrl() {
+  const url = document.getElementById('urlInput').value.trim();
+  if (!url) return;
+  const img = new Image();
+  img.crossOrigin = 'anonymous';
+  img.onload = () => { addImage(img, 'url-image'); hideUrlModal(); };
+  img.onerror = () => alert('Failed to load image. Check the URL or CORS policy.');
+  img.src = url;
+}
+document.getElementById('urlInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') loadFromUrl(); });
+
+// ============ MODE SWITCHING ============
+function switchMode(mode) {
+  currentMode = mode;
+  document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+  document.querySelector(`.nav-btn:nth-child(${mode === 'resize' ? 2 : 3})`).classList.add('active');
+  document.getElementById('resizePanel').classList.toggle('active', mode === 'resize');
+  document.getElementById('collagePanel').classList.toggle('active', mode === 'collage');
+  if (mode === 'resize') selectImage(selectedIdx >= 0 ? selectedIdx : 0);
+  if (mode === 'collage') { autoAssignCollage(); renderCollage(); }
+}
+
+// ============ RESIZE & CROP ============
+function loadForResize(item) {
+  originalForResize = item.img;
+  const w = item.img.naturalWidth, h = item.img.naturalHeight;
+  document.getElementById('resizeW').value = w;
+  document.getElementById('resizeH').value = h;
+  document.getElementById('cropX').value = 0;
+  document.getElementById('cropY').value = 0;
+  document.getElementById('cropW').value = w;
+  document.getElementById('cropH').value = h;
+  drawResizePreview(item.img, w, h);
+}
+
+function drawResizePreview(img, w, h) {
+  // Limit preview display to fit area, but store full size
+  const maxW = 900, maxH = 600;
+  let dw = w, dh = h;
+  if (dw > maxW) { dh = dh * maxW / dw; dw = maxW; }
+  if (dh > maxH) { dw = dw * maxH / dh; dh = maxH; }
+  resizedCanvas.width = dw;
+  resizedCanvas.height = dh;
+  resizedCanvas.dataset.fullW = w;
+  resizedCanvas.dataset.fullH = h;
+  resizedCtx.clearRect(0, 0, dw, dh);
+  resizedCtx.drawImage(img, 0, 0, dw, dh);
+}
+
+document.getElementById('resizeW').addEventListener('input', function() {
+  if (!originalForResize || !document.getElementById('lockAspect').checked) return;
+  const ratio = originalForResize.naturalHeight / originalForResize.naturalWidth;
+  document.getElementById('resizeH').value = Math.round(this.value * ratio);
+});
+document.getElementById('resizeH').addEventListener('input', function() {
+  if (!originalForResize || !document.getElementById('lockAspect').checked) return;
+  const ratio = originalForResize.naturalWidth / originalForResize.naturalHeight;
+  document.getElementById('resizeW').value = Math.round(this.value * ratio);
+});
+
+function applyResize() {
+  if (!originalForResize) return;
+  const w = parseInt(document.getElementById('resizeW').value);
+  const h = parseInt(document.getElementById('resizeH').value);
+  if (!w || !h) return;
+  // Create a temp canvas at full size
+  const tc = document.createElement('canvas');
+  tc.width = w; tc.height = h;
+  tc.getContext('2d').drawImage(originalForResize, 0, 0, w, h);
+  // Replace the image in the store
+  const img = new Image();
+  img.onload = () => {
+    images[selectedIdx].img = img;
+    originalForResize = img;
+    document.getElementById('cropW').value = w;
+    document.getElementById('cropH').value = h;
+    document.getElementById('cropX').value = 0;
+    document.getElementById('cropY').value = 0;
+    drawResizePreview(img, w, h);
+    renderImageList();
+  };
+  img.src = tc.toDataURL('image/png');
+}
+
+function applyCrop() {
+  if (!originalForResize) return;
+  const sx = parseInt(document.getElementById('cropX').value) || 0;
+  const sy = parseInt(document.getElementById('cropY').value) || 0;
+  const sw = parseInt(document.getElementById('cropW').value);
+  const sh = parseInt(document.getElementById('cropH').value);
+  if (!sw || !sh) return;
+  const tc = document.createElement('canvas');
+  tc.width = sw; tc.height = sh;
+  tc.getContext('2d').drawImage(originalForResize, sx, sy, sw, sh, 0, 0, sw, sh);
+  const img = new Image();
+  img.onload = () => {
+    images[selectedIdx].img = img;
+    originalForResize = img;
+    document.getElementById('resizeW').value = sw;
+    document.getElementById('resizeH').value = sh;
+    document.getElementById('cropX').value = 0;
+    document.getElementById('cropY').value = 0;
+    document.getElementById('cropW').value = sw;
+    document.getElementById('cropH').value = sh;
+    drawResizePreview(img, sw, sh);
+    renderImageList();
+  };
+  img.src = tc.toDataURL('image/png');
+}
+
+function resetCurrent() {
+  if (selectedIdx >= 0) selectImage(selectedIdx);
+}
+
+function exportResize() {
+  if (!originalForResize) return;
+  const fname = document.getElementById('resizeFilename').value || 'image';
+  const fmt = document.getElementById('resizeFormat').value;
+  const w = parseInt(resizedCanvas.dataset.fullW);
+  const h = parseInt(resizedCanvas.dataset.fullH);
+  const tc = document.createElement('canvas');
+  tc.width = w; tc.height = h;
+  tc.getContext('2d').drawImage(originalForResize, 0, 0, w, h);
+  downloadCanvas(tc, fname, fmt);
+}
+
+function exportAllResized() {
+  const fname = document.getElementById('resizeFilename').value || 'image';
+  const fmt = document.getElementById('resizeFormat').value;
+  images.forEach((item, i) => {
+    const tc = document.createElement('canvas');
+    tc.width = item.img.naturalWidth; tc.height = item.img.naturalHeight;
+    tc.getContext('2d').drawImage(item.img, 0, 0);
+    downloadCanvas(tc, `${fname}-${i + 1}`, fmt);
+  });
+}
+
+// ============ COLLAGE ============
+function buildTemplateGrid() {
+  const grid = document.getElementById('templateGrid');
+  grid.innerHTML = '';
+  TEMPLATES.forEach((tpl, i) => {
+    const div = document.createElement('div');
+    div.className = 'tpl' + (i === currentTemplate ? ' active' : '');
+    div.title = tpl.name;
+    tpl.cells.forEach(([x, y, w, h]) => {
+      const cell = document.createElement('div');
+      cell.className = 'cell';
+      cell.style.cssText = `position:absolute;left:${x*100}%;top:${y*100}%;width:${w*100}%;height:${h*100}%;box-sizing:border-box;padding:1px;`;
+      const inner = document.createElement('div');
+      inner.style.cssText = 'width:100%;height:100%;background:#0f3460;border-radius:2px;';
+      cell.appendChild(inner);
+      div.appendChild(cell);
+    });
+    div.onclick = () => { currentTemplate = i; buildTemplateGrid(); autoAssignCollage(); renderCollage(); };
+    grid.appendChild(div);
+  });
+}
+
+function autoAssignCollage() {
+  const tpl = TEMPLATES[currentTemplate];
+  collageAssignments = tpl.cells.map((_, i) => i < images.length ? i : -1);
+}
+
+function renderCollage() {
+  const container = document.getElementById('collageContainer');
+  const cw = parseInt(document.getElementById('collageW').value) || 1200;
+  const ch = parseInt(document.getElementById('collageH').value) || 900;
+  const inner = parseInt(document.getElementById('innerBorder').value) || 0;
+  const outer = parseInt(document.getElementById('outerBorder').value) || 0;
+  const color = document.getElementById('borderColor').value;
+  const tpl = TEMPLATES[currentTemplate];
+
+  // Scale display to fit workspace
+  const area = document.getElementById('collageArea');
+  const maxW = area.clientWidth - 40 || 800;
+  const maxH = area.clientHeight - 40 || 600;
+  let scale = Math.min(maxW / cw, maxH / ch, 1);
+  const dw = cw * scale, dh = ch * scale;
+
+  container.style.width = dw + 'px';
+  container.style.height = dh + 'px';
+  container.style.background = color;
+  container.innerHTML = '';
+  container.dataset.scale = scale;
+  container.dataset.cw = cw;
+  container.dataset.ch = ch;
+
+  tpl.cells.forEach(([cx, cy, cWidth, cHeight], i) => {
+    const cell = document.createElement('div');
+    cell.className = 'collage-cell' + (collageAssignments[i] === -1 ? ' empty' : '');
+    const px = (cx * dw) + (cx === 0 ? outer * scale : (inner / 2) * scale);
+    const py = (cy * dh) + (cy === 0 ? outer * scale : (inner / 2) * scale);
+    const isRight = Math.abs(cx + cWidth - 1) < 0.001;
+    const isBottom = Math.abs(cy + cHeight - 1) < 0.001;
+    const pw = (cWidth * dw) - (cx === 0 ? outer * scale : (inner / 2) * scale) - (isRight ? outer * scale : (inner / 2) * scale);
+    const ph = (cHeight * dh) - (cy === 0 ? outer * scale : (inner / 2) * scale) - (isBottom ? outer * scale : (inner / 2) * scale);
+
+    cell.style.left = px + 'px';
+    cell.style.top = py + 'px';
+    cell.style.width = Math.max(0, pw) + 'px';
+    cell.style.height = Math.max(0, ph) + 'px';
+    cell.dataset.cellIdx = i;
+
+    if (collageAssignments[i] >= 0 && collageAssignments[i] < images.length) {
+      const img = document.createElement('img');
+      img.src = images[collageAssignments[i]].img.src;
+      cell.appendChild(img);
+    } else {
+      cell.textContent = 'Drop image';
+    }
+
+    // Drag & drop
+    cell.ondragover = (e) => { e.preventDefault(); cell.classList.add('drag-over'); };
+    cell.ondragleave = () => { cell.classList.remove('drag-over'); };
+    cell.ondrop = (e) => {
+      e.preventDefault();
+      cell.classList.remove('drag-over');
+      const fromSidebar = e.dataTransfer.getData('text/plain');
+      const fromCell = e.dataTransfer.getData('application/cell');
+      if (fromCell !== '') {
+        // Swap cells
+        const fi = parseInt(fromCell);
+        const ti = parseInt(cell.dataset.cellIdx);
+        const tmp = collageAssignments[fi];
+        collageAssignments[fi] = collageAssignments[ti];
+        collageAssignments[ti] = tmp;
+      } else if (fromSidebar !== '') {
+        collageAssignments[parseInt(cell.dataset.cellIdx)] = parseInt(fromSidebar);
+      }
+      renderCollage();
+    };
+    cell.ondragstart = (e) => {
+      e.dataTransfer.setData('application/cell', String(i));
+      e.dataTransfer.setData('text/plain', '');
+    };
+    cell.draggable = true;
+
+    container.appendChild(cell);
+  });
+}
+
+function exportCollage() {
+  const cw = parseInt(document.getElementById('collageW').value) || 1200;
+  const ch = parseInt(document.getElementById('collageH').value) || 900;
+  const inner = parseInt(document.getElementById('innerBorder').value) || 0;
+  const outer = parseInt(document.getElementById('outerBorder').value) || 0;
+  const color = document.getElementById('borderColor').value;
+  const tpl = TEMPLATES[currentTemplate];
+
+  const tc = document.createElement('canvas');
+  tc.width = cw; tc.height = ch;
+  const ctx = tc.getContext('2d');
+  ctx.fillStyle = color;
+  ctx.fillRect(0, 0, cw, ch);
+
+  tpl.cells.forEach(([cx, cy, cWidth, cHeight], i) => {
+    if (collageAssignments[i] < 0 || collageAssignments[i] >= images.length) return;
+    const img = images[collageAssignments[i]].img;
+    const px = (cx * cw) + (cx === 0 ? outer : inner / 2);
+    const py = (cy * ch) + (cy === 0 ? outer : inner / 2);
+    const isRight = Math.abs(cx + cWidth - 1) < 0.001;
+    const isBottom = Math.abs(cy + cHeight - 1) < 0.001;
+    const pw = (cWidth * cw) - (cx === 0 ? outer : inner / 2) - (isRight ? outer : inner / 2);
+    const ph = (cHeight * ch) - (cy === 0 ? outer : inner / 2) - (isBottom ? outer : inner / 2);
+
+    // Cover-fit the image
+    const iw = img.naturalWidth, ih = img.naturalHeight;
+    const imgRatio = iw / ih, cellRatio = pw / ph;
+    let sx = 0, sy = 0, sw = iw, sh = ih;
+    if (imgRatio > cellRatio) { sw = ih * cellRatio; sx = (iw - sw) / 2; }
+    else { sh = iw / cellRatio; sy = (ih - sh) / 2; }
+    ctx.drawImage(img, sx, sy, sw, sh, px, py, pw, ph);
+  });
+
+  const fname = document.getElementById('collageFilename').value || 'collage';
+  const fmt = document.getElementById('collageFormat').value;
+  downloadCanvas(tc, fname, fmt);
+}
+
+// ============ UTIL ============
+function downloadCanvas(canvas, name, fmt) {
+  const ext = fmt === 'jpeg' ? 'jpg' : fmt;
+  const mime = `image/${fmt}`;
+  const link = document.createElement('a');
+  link.download = `${name}.${ext}`;
+  link.href = canvas.toDataURL(mime, 0.92);
+  link.click();
+}
+
+// ============ INIT ============
+buildTemplateGrid();
+renderCollage();
+</script>
+</body>
+</html>
