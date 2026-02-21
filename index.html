@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Image Tool</title>
+<title>Winemath Image: Web</title>
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; }
   body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #1a1a2e; color: #e0e0e0; min-height: 100vh; }
@@ -49,10 +49,16 @@
 
   /* Collage grid preview */
   .collage-container { position: relative; background: #fff; box-shadow: 0 4px 24px rgba(0,0,0,0.4); }
-  .collage-cell { position: absolute; overflow: hidden; cursor: grab; display: flex; align-items: center; justify-content: center; background: #ddd; }
-  .collage-cell img { width: 100%; height: 100%; object-fit: cover; pointer-events: none; }
-  .collage-cell.empty { font-size: 11px; color: #999; }
+  .collage-cell { position: absolute; overflow: hidden; cursor: grab; display: flex; align-items: center; justify-content: center; }
+  .collage-cell:active { cursor: grabbing; }
+  .collage-cell img { position: absolute; pointer-events: none; transform-origin: 0 0; }
+  .collage-cell.empty { font-size: 11px; color: #999; cursor: default; }
   .collage-cell.drag-over { outline: 3px solid #e94560; outline-offset: -3px; }
+  .collage-cell .drag-handle { position: absolute; top: 4px; left: 4px; width: 20px; height: 20px; background: rgba(0,0,0,0.5); border-radius: 4px; cursor: move; z-index: 2; display: flex; align-items: center; justify-content: center; font-size: 10px; color: #fff; opacity: 0; transition: opacity 0.15s; }
+  .collage-cell:hover .drag-handle { opacity: 1; }
+  .collage-cell .center-guide-h, .collage-cell .center-guide-v { position: absolute; z-index: 1; pointer-events: none; display: none; }
+  .collage-cell .center-guide-h { left: 0; right: 0; height: 1px; border-top: 1px dashed #e94560; }
+  .collage-cell .center-guide-v { top: 0; bottom: 0; width: 1px; border-left: 1px dashed #e94560; }
 
   /* Panels */
   .panel { display: none; }
@@ -67,9 +73,11 @@
 
   /* Templates grid */
   .template-grid { display: flex; gap: 8px; flex-wrap: wrap; }
-  .template-grid .tpl { width: 64px; height: 48px; border: 2px solid #0f3460; border-radius: 6px; cursor: pointer; position: relative; background: #1a1a2e; display: flex; flex-wrap: wrap; padding: 3px; gap: 2px; }
+  .template-grid .tpl { width: 40px; height: 32px; border: 2px solid #0f3460; border-radius: 6px; cursor: pointer; position: relative; background: #1a1a2e; display: flex; flex-wrap: wrap; padding: 3px; gap: 2px; }
   .template-grid .tpl:hover, .template-grid .tpl.active { border-color: #e94560; }
   .template-grid .tpl .cell { background: #0f3460; border-radius: 2px; }
+  .template-grid .tpl .tpl-name { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 8px; color: #8899aa; pointer-events: none; z-index: 1; }
+  .template-grid .tpl:hover .tpl-name, .template-grid .tpl.active .tpl-name { color: #e94560; }
 
   /* URL modal */
   .modal-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.6); z-index: 100; align-items: center; justify-content: center; }
@@ -94,7 +102,7 @@
 <body>
 
 <div class="topbar">
-  <h1>Image Tool</h1>
+  <h1>Winemath Image: Web</h1>
   <button class="nav-btn active" onclick="switchMode('resize')">Resize & Crop</button>
   <button class="nav-btn" onclick="switchMode('collage')">Collage</button>
 </div>
@@ -132,7 +140,8 @@
       </div>
       <div class="export-bar">
         <input type="text" id="resizeFilename" placeholder="filename" value="resized-image">
-        <select id="resizeFormat"><option value="png">PNG</option><option value="jpeg">JPEG</option><option value="webp">WebP</option></select>
+        <select id="resizeFormat"><option value="jpeg">JPEG</option><option value="png">PNG</option><option value="webp">WebP</option></select>
+        <select id="resizeQuality"><option value="1.0">Max (100%)</option><option value="0.92" selected>High (92%)</option><option value="0.80">Good (80%)</option><option value="0.60">Medium (60%)</option><option value="0.40">Low (40%)</option></select>
         <button onclick="exportResize()">Save</button>
         <button onclick="exportAllResized()" style="background:#0f3460;">Save All</button>
       </div>
@@ -140,13 +149,18 @@
 
     <!-- Collage Panel -->
     <div class="panel" id="collagePanel">
-      <div class="toolbar">
+      <div class="toolbar row1">
         <label>Template</label>
         <div class="template-grid" id="templateGrid"></div>
-        <div class="sep"></div>
+      </div>
+      <div class="toolbar row2">
+        <!--div class="sep"></div-->
         <label>Inner Border</label><input type="number" id="innerBorder" min="0" max="100" value="4" onchange="renderCollage()">
         <label>Outer Border</label><input type="number" id="outerBorder" min="0" max="100" value="4" onchange="renderCollage()">
         <input type="color" id="borderColor" value="#ffffff" onchange="renderCollage()">
+        <div class="sep"></div>
+        <label>Cell BG</label>
+        <input type="color" id="cellBgColor" value="#ffffff" onchange="renderCollage()">
         <div class="sep"></div>
         <label>Size</label>
         <input type="number" id="collageW" min="100" max="10000" value="1200" onchange="renderCollage()">
@@ -158,7 +172,8 @@
       </div>
       <div class="export-bar">
         <input type="text" id="collageFilename" placeholder="filename" value="collage">
-        <select id="collageFormat"><option value="png">PNG</option><option value="jpeg">JPEG</option><option value="webp">WebP</option></select>
+        <select id="collageFormat"><option value="jpeg">JPEG</option><option value="png">PNG</option><option value="webp">WebP</option></select>
+        <select id="collageQuality"><option value="1.0">Max (100%)</option><option value="0.92" selected>High (92%)</option><option value="0.80">Good (80%)</option><option value="0.60">Medium (60%)</option><option value="0.40">Low (40%)</option></select>
         <button onclick="exportCollage()">Save</button>
       </div>
     </div>
@@ -197,6 +212,7 @@ const TEMPLATES = [
 ];
 let currentTemplate = 0;
 let collageAssignments = []; // index into images[] for each cell
+let cellTransforms = [];     // {ox, oy, scale} per cell - offsets in image-native pixels
 
 // ============ IMAGE MANAGEMENT ============
 let idCounter = 0;
@@ -379,22 +395,24 @@ function exportResize() {
   if (!originalForResize) return;
   const fname = document.getElementById('resizeFilename').value || 'image';
   const fmt = document.getElementById('resizeFormat').value;
+  const quality = document.getElementById('resizeQuality').value;
   const w = parseInt(resizedCanvas.dataset.fullW);
   const h = parseInt(resizedCanvas.dataset.fullH);
   const tc = document.createElement('canvas');
   tc.width = w; tc.height = h;
   tc.getContext('2d').drawImage(originalForResize, 0, 0, w, h);
-  downloadCanvas(tc, fname, fmt);
+  downloadCanvas(tc, fname, fmt, quality);
 }
 
 function exportAllResized() {
   const fname = document.getElementById('resizeFilename').value || 'image';
   const fmt = document.getElementById('resizeFormat').value;
+  const quality = document.getElementById('resizeQuality').value;
   images.forEach((item, i) => {
     const tc = document.createElement('canvas');
     tc.width = item.img.naturalWidth; tc.height = item.img.naturalHeight;
     tc.getContext('2d').drawImage(item.img, 0, 0);
-    downloadCanvas(tc, `${fname}-${i + 1}`, fmt);
+    downloadCanvas(tc, `${fname}-${i + 1}`, fmt, quality);
   });
 }
 
@@ -415,6 +433,10 @@ function buildTemplateGrid() {
       cell.appendChild(inner);
       div.appendChild(cell);
     });
+    const nameEl = document.createElement('span');
+    nameEl.className = 'tpl-name';
+    nameEl.textContent = tpl.name;
+    div.appendChild(nameEl);
     div.onclick = () => { currentTemplate = i; buildTemplateGrid(); autoAssignCollage(); renderCollage(); };
     grid.appendChild(div);
   });
@@ -423,6 +445,23 @@ function buildTemplateGrid() {
 function autoAssignCollage() {
   const tpl = TEMPLATES[currentTemplate];
   collageAssignments = tpl.cells.map((_, i) => i < images.length ? i : -1);
+  cellTransforms = tpl.cells.map(() => ({ ox: 0, oy: 0, scale: 0 })); // scale 0 = auto-cover
+}
+
+// Compute cell rect in real (unscaled) collage pixels
+function getCellRect(cx, cy, cWidth, cHeight, cw, ch, inner, outer) {
+  const px = (cx * cw) + (cx === 0 ? outer : inner / 2);
+  const py = (cy * ch) + (cy === 0 ? outer : inner / 2);
+  const isRight = Math.abs(cx + cWidth - 1) < 0.001;
+  const isBottom = Math.abs(cy + cHeight - 1) < 0.001;
+  const pw = (cWidth * cw) - (cx === 0 ? outer : inner / 2) - (isRight ? outer : inner / 2);
+  const ph = (cHeight * ch) - (cy === 0 ? outer : inner / 2) - (isBottom ? outer : inner / 2);
+  return { px, py, pw: Math.max(0, pw), ph: Math.max(0, ph) };
+}
+
+// Compute the cover-fit scale for an image in a cell
+function coverScale(imgW, imgH, cellW, cellH) {
+  return Math.max(cellW / imgW, cellH / imgH);
 }
 
 function renderCollage() {
@@ -431,73 +470,165 @@ function renderCollage() {
   const ch = parseInt(document.getElementById('collageH').value) || 900;
   const inner = parseInt(document.getElementById('innerBorder').value) || 0;
   const outer = parseInt(document.getElementById('outerBorder').value) || 0;
-  const color = document.getElementById('borderColor').value;
+  const borderColor = document.getElementById('borderColor').value;
+  const cellBg = document.getElementById('cellBgColor').value;
   const tpl = TEMPLATES[currentTemplate];
 
-  // Scale display to fit workspace
   const area = document.getElementById('collageArea');
   const maxW = area.clientWidth - 40 || 800;
   const maxH = area.clientHeight - 40 || 600;
-  let scale = Math.min(maxW / cw, maxH / ch, 1);
-  const dw = cw * scale, dh = ch * scale;
+  let displayScale = Math.min(maxW / cw, maxH / ch, 1);
 
-  container.style.width = dw + 'px';
-  container.style.height = dh + 'px';
-  container.style.background = color;
+  container.style.width = (cw * displayScale) + 'px';
+  container.style.height = (ch * displayScale) + 'px';
+  container.style.background = borderColor;
   container.innerHTML = '';
-  container.dataset.scale = scale;
+  container.dataset.scale = displayScale;
   container.dataset.cw = cw;
   container.dataset.ch = ch;
 
   tpl.cells.forEach(([cx, cy, cWidth, cHeight], i) => {
-    const cell = document.createElement('div');
-    cell.className = 'collage-cell' + (collageAssignments[i] === -1 ? ' empty' : '');
-    const px = (cx * dw) + (cx === 0 ? outer * scale : (inner / 2) * scale);
-    const py = (cy * dh) + (cy === 0 ? outer * scale : (inner / 2) * scale);
-    const isRight = Math.abs(cx + cWidth - 1) < 0.001;
-    const isBottom = Math.abs(cy + cHeight - 1) < 0.001;
-    const pw = (cWidth * dw) - (cx === 0 ? outer * scale : (inner / 2) * scale) - (isRight ? outer * scale : (inner / 2) * scale);
-    const ph = (cHeight * dh) - (cy === 0 ? outer * scale : (inner / 2) * scale) - (isBottom ? outer * scale : (inner / 2) * scale);
+    const { px, py, pw, ph } = getCellRect(cx, cy, cWidth, cHeight, cw, ch, inner, outer);
+    const dpx = px * displayScale, dpy = py * displayScale;
+    const dpw = pw * displayScale, dph = ph * displayScale;
 
-    cell.style.left = px + 'px';
-    cell.style.top = py + 'px';
-    cell.style.width = Math.max(0, pw) + 'px';
-    cell.style.height = Math.max(0, ph) + 'px';
+    const cell = document.createElement('div');
+    const hasImage = collageAssignments[i] >= 0 && collageAssignments[i] < images.length;
+    cell.className = 'collage-cell' + (hasImage ? '' : ' empty');
+    cell.style.left = dpx + 'px';
+    cell.style.top = dpy + 'px';
+    cell.style.width = dpw + 'px';
+    cell.style.height = dph + 'px';
+    cell.style.background = cellBg;
     cell.dataset.cellIdx = i;
 
-    if (collageAssignments[i] >= 0 && collageAssignments[i] < images.length) {
+    if (hasImage) {
+      const srcImg = images[collageAssignments[i]].img;
+      const iw = srcImg.naturalWidth, ih = srcImg.naturalHeight;
+      const cs = coverScale(iw, ih, pw, ph);
+      let t = cellTransforms[i];
+      if (!t || t.scale === 0) {
+        // Auto-cover: center the image
+        t = { ox: (pw - iw * cs) / 2, oy: (ph - ih * cs) / 2, scale: cs };
+        cellTransforms[i] = t;
+      }
+
       const img = document.createElement('img');
-      img.src = images[collageAssignments[i]].img.src;
+      img.src = srcImg.src;
+      img.style.width = (iw * t.scale * displayScale) + 'px';
+      img.style.height = (ih * t.scale * displayScale) + 'px';
+      img.style.left = (t.ox * displayScale) + 'px';
+      img.style.top = (t.oy * displayScale) + 'px';
       cell.appendChild(img);
+
+      // Centering guides
+      const guideH = document.createElement('div');
+      guideH.className = 'center-guide-h';
+      guideH.style.top = (dph / 2) + 'px';
+      cell.appendChild(guideH);
+      const guideV = document.createElement('div');
+      guideV.className = 'center-guide-v';
+      guideV.style.left = (dpw / 2) + 'px';
+      cell.appendChild(guideV);
+
+      // Drag handle for cell-to-cell rearranging
+      const handle = document.createElement('div');
+      handle.className = 'drag-handle';
+      handle.textContent = '⠿';
+      handle.draggable = true;
+      handle.ondragstart = (e) => {
+        e.stopPropagation();
+        e.dataTransfer.setData('application/cell', String(i));
+        e.dataTransfer.setData('text/plain', '');
+      };
+      cell.appendChild(handle);
+
+      // Pan image on mousedown (not on handle)
+      cell.onmousedown = (e) => {
+        if (e.target === handle) return;
+        e.preventDefault();
+        const startX = e.clientX, startY = e.clientY;
+        const origOx = t.ox, origOy = t.oy;
+        const imgCenterX = () => t.ox + (iw * t.scale) / 2;
+        const imgCenterY = () => t.oy + (ih * t.scale) / 2;
+        const cellCenterX = pw / 2, cellCenterY = ph / 2;
+        const SNAP = 5 / displayScale;
+
+        const onMove = (ev) => {
+          let newOx = origOx + (ev.clientX - startX) / displayScale;
+          let newOy = origOy + (ev.clientY - startY) / displayScale;
+          t.ox = newOx;
+          t.oy = newOy;
+
+          // Snap to center
+          const icx = t.ox + (iw * t.scale) / 2;
+          const icy = t.oy + (ih * t.scale) / 2;
+          const snapH = Math.abs(icy - cellCenterY) < SNAP;
+          const snapV = Math.abs(icx - cellCenterX) < SNAP;
+          if (snapH) t.oy = cellCenterY - (ih * t.scale) / 2;
+          if (snapV) t.ox = cellCenterX - (iw * t.scale) / 2;
+
+          img.style.left = (t.ox * displayScale) + 'px';
+          img.style.top = (t.oy * displayScale) + 'px';
+          guideH.style.display = snapH ? 'block' : 'none';
+          guideV.style.display = snapV ? 'block' : 'none';
+        };
+        const onUp = () => {
+          document.removeEventListener('mousemove', onMove);
+          document.removeEventListener('mouseup', onUp);
+          guideH.style.display = 'none';
+          guideV.style.display = 'none';
+        };
+        document.addEventListener('mousemove', onMove);
+        document.addEventListener('mouseup', onUp);
+      };
+
+      // Scroll to zoom
+      cell.onwheel = (e) => {
+        e.preventDefault();
+        const rect = cell.getBoundingClientRect();
+        // Mouse position in real collage coords within cell
+        const mx = (e.clientX - rect.left) / displayScale;
+        const my = (e.clientY - rect.top) / displayScale;
+        const minScale = coverScale(iw, ih, pw, ph) * 0.2;
+        const oldScale = t.scale;
+        const factor = e.deltaY < 0 ? 1.08 : 1 / 1.08;
+        t.scale = Math.max(minScale, t.scale * factor);
+        // Zoom toward mouse pointer
+        t.ox = mx - (mx - t.ox) * (t.scale / oldScale);
+        t.oy = my - (my - t.oy) * (t.scale / oldScale);
+        img.style.width = (iw * t.scale * displayScale) + 'px';
+        img.style.height = (ih * t.scale * displayScale) + 'px';
+        img.style.left = (t.ox * displayScale) + 'px';
+        img.style.top = (t.oy * displayScale) + 'px';
+      };
     } else {
       cell.textContent = 'Drop image';
     }
 
-    // Drag & drop
+    // Drop target for sidebar and cell-to-cell
     cell.ondragover = (e) => { e.preventDefault(); cell.classList.add('drag-over'); };
     cell.ondragleave = () => { cell.classList.remove('drag-over'); };
     cell.ondrop = (e) => {
       e.preventDefault();
       cell.classList.remove('drag-over');
-      const fromSidebar = e.dataTransfer.getData('text/plain');
       const fromCell = e.dataTransfer.getData('application/cell');
+      const fromSidebar = e.dataTransfer.getData('text/plain');
+      const ti = parseInt(cell.dataset.cellIdx);
       if (fromCell !== '') {
-        // Swap cells
         const fi = parseInt(fromCell);
-        const ti = parseInt(cell.dataset.cellIdx);
-        const tmp = collageAssignments[fi];
+        const tmpA = collageAssignments[fi];
         collageAssignments[fi] = collageAssignments[ti];
-        collageAssignments[ti] = tmp;
+        collageAssignments[ti] = tmpA;
+        const tmpT = cellTransforms[fi];
+        cellTransforms[fi] = cellTransforms[ti];
+        cellTransforms[ti] = tmpT;
       } else if (fromSidebar !== '') {
-        collageAssignments[parseInt(cell.dataset.cellIdx)] = parseInt(fromSidebar);
+        collageAssignments[ti] = parseInt(fromSidebar);
+        cellTransforms[ti] = { ox: 0, oy: 0, scale: 0 }; // reset to auto-cover
       }
       renderCollage();
     };
-    cell.ondragstart = (e) => {
-      e.dataTransfer.setData('application/cell', String(i));
-      e.dataTransfer.setData('text/plain', '');
-    };
-    cell.draggable = true;
 
     container.appendChild(cell);
   });
@@ -508,46 +639,55 @@ function exportCollage() {
   const ch = parseInt(document.getElementById('collageH').value) || 900;
   const inner = parseInt(document.getElementById('innerBorder').value) || 0;
   const outer = parseInt(document.getElementById('outerBorder').value) || 0;
-  const color = document.getElementById('borderColor').value;
+  const borderColor = document.getElementById('borderColor').value;
+  const cellBg = document.getElementById('cellBgColor').value;
   const tpl = TEMPLATES[currentTemplate];
 
   const tc = document.createElement('canvas');
   tc.width = cw; tc.height = ch;
   const ctx = tc.getContext('2d');
-  ctx.fillStyle = color;
+  ctx.fillStyle = borderColor;
   ctx.fillRect(0, 0, cw, ch);
 
   tpl.cells.forEach(([cx, cy, cWidth, cHeight], i) => {
+    const { px, py, pw, ph } = getCellRect(cx, cy, cWidth, cHeight, cw, ch, inner, outer);
+
+    // Fill cell background
+    ctx.fillStyle = cellBg;
+    ctx.fillRect(px, py, pw, ph);
+
     if (collageAssignments[i] < 0 || collageAssignments[i] >= images.length) return;
     const img = images[collageAssignments[i]].img;
-    const px = (cx * cw) + (cx === 0 ? outer : inner / 2);
-    const py = (cy * ch) + (cy === 0 ? outer : inner / 2);
-    const isRight = Math.abs(cx + cWidth - 1) < 0.001;
-    const isBottom = Math.abs(cy + cHeight - 1) < 0.001;
-    const pw = (cWidth * cw) - (cx === 0 ? outer : inner / 2) - (isRight ? outer : inner / 2);
-    const ph = (cHeight * ch) - (cy === 0 ? outer : inner / 2) - (isBottom ? outer : inner / 2);
-
-    // Cover-fit the image
     const iw = img.naturalWidth, ih = img.naturalHeight;
-    const imgRatio = iw / ih, cellRatio = pw / ph;
-    let sx = 0, sy = 0, sw = iw, sh = ih;
-    if (imgRatio > cellRatio) { sw = ih * cellRatio; sx = (iw - sw) / 2; }
-    else { sh = iw / cellRatio; sy = (ih - sh) / 2; }
-    ctx.drawImage(img, sx, sy, sw, sh, px, py, pw, ph);
+    let t = cellTransforms[i];
+    if (!t || t.scale === 0) {
+      const cs = coverScale(iw, ih, pw, ph);
+      t = { ox: (pw - iw * cs) / 2, oy: (ph - ih * cs) / 2, scale: cs };
+    }
+
+    // Clip to cell bounds and draw
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(px, py, pw, ph);
+    ctx.clip();
+    ctx.drawImage(img, px + t.ox, py + t.oy, iw * t.scale, ih * t.scale);
+    ctx.restore();
   });
 
   const fname = document.getElementById('collageFilename').value || 'collage';
   const fmt = document.getElementById('collageFormat').value;
-  downloadCanvas(tc, fname, fmt);
+  const quality = document.getElementById('collageQuality').value;
+  downloadCanvas(tc, fname, fmt, quality);
 }
 
 // ============ UTIL ============
-function downloadCanvas(canvas, name, fmt) {
+function downloadCanvas(canvas, name, fmt, quality) {
   const ext = fmt === 'jpeg' ? 'jpg' : fmt;
   const mime = `image/${fmt}`;
+  const q = parseFloat(quality) || 0.92;
   const link = document.createElement('a');
   link.download = `${name}.${ext}`;
-  link.href = canvas.toDataURL(mime, 0.92);
+  link.href = canvas.toDataURL(mime, q);
   link.click();
 }
 
